@@ -52,6 +52,16 @@ app.include_router(enhancement.public_router)
 app.include_router(enhancement.admin_router)
 
 
+@app.api_route("/", methods=["GET", "HEAD"], tags=["Health"])
+def root_status():
+    return {
+        "status": "ok",
+        "service": "Holy Rock School Digital Exhibition API",
+        "health": "/api/health",
+        "docs": "/docs",
+    }
+
+
 @app.get("/api/health", tags=["Health"])
 def health_check():
     return {"status": "ok", "service": "hrs-exhibition-api"}
