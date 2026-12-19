@@ -103,6 +103,70 @@ def _generate_thumbnail(data: bytes, target_dir: Path, stem: str, ext: str) -> s
         return None
 
 
+def _upload_to_cloudinary(data: bytes, subfolder: str, resource_type: str = "image") -> dict:
+    import cloudinary
+    import cloudinary.uploader
+
+    settings = get_settings()
+    cloudinary.config(
+        cloud_name=settings.CLOUDINARY_CLOUD_NAME.strip(),
+        api_key=settings.CLOUDINARY_API_KEY.strip(),
+        api_secret=settings.CLOUDINARY_API_SECRET.strip(),
+        secure=True,
+    )
+    folder = f"{settings.CLOUDINARY_FOLDER.strip('/')}/{subfolder}"
+    result = cloudinary.uploader.upload(
+        io.BytesIO(data),
+        folder=folder,
+        resource_type=resource_type,
+        unique_filename=True,
+        overwrite=False,
+    )
+    secure_url = result.get("secure_url")
+    if not secure_url:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Cloud media upload failed to return a URL.",
+        )
+    thumb_url = secure_url
+    if resource_type == "image" and "/upload/" in secure_url:
+        thumb_url = secure_url.replace("/upload/", "/upload/c_limit,w_640,q_auto,f_auto/", 1)
+    elif resource_type == "video":
+        thumb_url = None
+    return {
+        "file_url": secure_url,
+        "thumbnail_url": thumb_url,
+        "media_type": resource_type,
+    }
+
+
+def _delete_from_cloudinary(url: str) -> None:
+    try:
+        import cloudinary
+        import cloudinary.uploader
+
+        settings = get_settings()
+        if not settings.use_cloudinary or "res.cloudinary.com" not in url:
+            return
+        cloudinary.config(
+            cloud_name=settings.CLOUDINARY_CLOUD_NAME.strip(),
+            api_key=settings.CLOUDINARY_API_KEY.strip(),
+            api_secret=settings.CLOUDINARY_API_SECRET.strip(),
+            secure=True,
+        )
+        resource_type = "video" if "/video/upload/" in url else "image"
+        marker = f"/{resource_type}/upload/"
+        if marker not in url:
+            return
+        after = url.split(marker, 1)[1]
+        # Strip optional transformation / version prefix (v123456/)
+        after = re.sub(r"^v\d+/", "", after)
+        public_id = after.rsplit(".", 1)[0]
+        cloudinary.uploader.destroy(public_id, resource_type=resource_type)
+    except Exception:
+        pass
+
+
 async def save_uploaded_image(
     file: UploadFile,
     subfolder: str = "general",
@@ -143,6 +207,9 @@ async def save_uploaded_image(
         data, ext = _optimize_standard_image(data, ext)
 
     safe_folder = subfolder if SAFE_SUBFOLDER_RE.match(subfolder) else "general"
+    if settings.use_cloudinary:
+        return _upload_to_cloudinary(data, safe_folder, resource_type="image")["file_url"]
+
     target_dir = _safe_target_dir(safe_folder)
     stem = uuid.uuid4().hex
     filename = f"{stem}{ext}"
@@ -191,6 +258,9 @@ async def save_uploaded_image_with_meta(
         data, ext = _optimize_standard_image(data, ext)
 
     safe_folder = subfolder if SAFE_SUBFOLDER_RE.match(subfolder) else "exhibition"
+    if settings.use_cloudinary:
+        return _upload_to_cloudinary(data, safe_folder, resource_type="image")
+
     target_dir = _safe_target_dir(safe_folder)
     stem = uuid.uuid4().hex
     filename = f"{stem}{ext}"
@@ -232,6 +302,9 @@ async def save_uploaded_video(file: UploadFile, subfolder: str = "videos") -> di
         )
 
     safe_folder = subfolder if SAFE_SUBFOLDER_RE.match(subfolder) else "videos"
+    if settings.use_cloudinary:
+        return _upload_to_cloudinary(data, safe_folder, resource_type="video")
+
     target_dir = _safe_target_dir(safe_folder)
     filename = f"{uuid.uuid4().hex}{ext}"
     (target_dir / filename).write_bytes(data)
@@ -243,7 +316,12 @@ async def save_uploaded_video(file: UploadFile, subfolder: str = "videos") -> di
 
 
 def delete_uploaded_file_if_local(image_url: str | None) -> None:
-    if not image_url or not image_url.startswith("/uploads/"):
+    if not image_url:
+        return
+    if "res.cloudinary.com" in image_url:
+        _delete_from_cloudinary(image_url)
+        return
+    if not image_url.startswith("/uploads/"):
         return
     settings = get_settings()
     rel = image_url[len("/uploads/") :]

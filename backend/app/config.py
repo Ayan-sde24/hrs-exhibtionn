@@ -27,6 +27,20 @@ class Settings(BaseSettings):
     MAX_PANORAMA_SIZE_MB: int = 25
     MAX_VIDEO_SIZE_MB: int = 80
 
+    # Optional persistent cloud storage (Cloudinary) for production deployments
+    CLOUDINARY_CLOUD_NAME: str = ""
+    CLOUDINARY_API_KEY: str = ""
+    CLOUDINARY_API_SECRET: str = ""
+    CLOUDINARY_FOLDER: str = "hrs-exhibition"
+
+    @property
+    def use_cloudinary(self) -> bool:
+        return bool(
+            self.CLOUDINARY_CLOUD_NAME.strip()
+            and self.CLOUDINARY_API_KEY.strip()
+            and self.CLOUDINARY_API_SECRET.strip()
+        )
+
     @property
     def cors_origin_list(self) -> List[str]:
         origins = [o.strip() for o in self.CORS_ORIGINS.split(",") if o.strip()]
