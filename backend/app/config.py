@@ -1,0 +1,69 @@
+import os
+import secrets
+from functools import lru_cache
+from pathlib import Path
+from typing import List
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=str(BASE_DIR / ".env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    APP_ENV: str = "development"
+    DATABASE_URL: str = f"sqlite:///{(BASE_DIR / 'hrs_exhibition.db').as_posix()}"
+    SECRET_KEY: str = ""
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 720
+    ALGORITHM: str = "HS256"
+    CORS_ORIGINS: str = "http://localhost:5173,http://127.0.0.1:5173"
+    UPLOAD_DIR: str = str(BASE_DIR / "uploads")
+    MAX_UPLOAD_SIZE_MB: int = 8
+    MAX_PANORAMA_SIZE_MB: int = 25
+    MAX_VIDEO_SIZE_MB: int = 80
+
+    @property
+    def cors_origin_list(self) -> List[str]:
+        origins = [o.strip() for o in self.CORS_ORIGINS.split(",") if o.strip()]
+        return origins or ["http://localhost:5173"]
+
+    @property
+    def upload_path(self) -> Path:
+        p = Path(self.UPLOAD_DIR)
+        if not p.is_absolute():
+            p = BASE_DIR / p
+        p.mkdir(parents=True, exist_ok=True)
+        return p.resolve()
+
+    @property
+    def normalized_database_url(self) -> str:
+        url = self.DATABASE_URL.strip()
+        # Render sometimes supplies postgres:// which SQLAlchemy 2 rejects
+        if url.startswith("postgres://"):
+            url = "postgresql://" + url[len("postgres://") :]
+        return url
+
+    @property
+    def resolved_secret_key(self) -> str:
+        if self.SECRET_KEY and self.SECRET_KEY != "CHANGE_ME_TO_A_LONG_RANDOM_SECRET_KEY":
+            return self.SECRET_KEY
+        if self.APP_ENV.lower() == "production":
+            raise RuntimeError(
+                "SECRET_KEY must be set to a strong random value in production."
+            )
+        # Ephemeral dev-only fallback stored in env for process lifetime
+        env_fallback = os.environ.get("_HRS_DEV_SECRET_KEY")
+        if not env_fallback:
+            env_fallback = secrets.token_urlsafe(48)
+            os.environ["_HRS_DEV_SECRET_KEY"] = env_fallback
+        return env_fallback
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

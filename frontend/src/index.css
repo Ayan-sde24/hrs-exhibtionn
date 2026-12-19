@@ -1,0 +1,71 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    font-family: "Source Sans 3", system-ui, -apple-system, sans-serif;
+    background-color: #f3f0e9;
+    color: #262b2d;
+  }
+
+  h1,
+  h2 {
+    font-family: "Playfair Display", Georgia, serif;
+    letter-spacing: -0.015em;
+  }
+
+  h3,
+  h4,
+  nav {
+    font-family: "DM Sans", system-ui, sans-serif;
+  }
+
+  code,
+  pre,
+  kbd {
+    font-family: "IBM Plex Mono", ui-monospace, monospace;
+  }
+}
+
+.editorial-rule {
+  height: 1px;
+  background-color: #d9d2c4;
+}
+
+.editorial-rule-dark {
+  height: 1px;
+  background-color: rgba(243, 240, 233, 0.16);
+}
+
+.bg-tech-grid {
+  background-image:
+    linear-gradient(to right, rgba(197, 165, 106, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(197, 165, 106, 0.06) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.bg-light-grid {
+  background-image:
+    linear-gradient(to right, rgba(24, 42, 54, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(24, 42, 54, 0.04) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.kicker {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.7rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
