@@ -57,9 +57,12 @@ class Settings(BaseSettings):
     @property
     def normalized_database_url(self) -> str:
         url = self.DATABASE_URL.strip()
-        # Render sometimes supplies postgres:// which SQLAlchemy 2 rejects
+        # Render supplies postgres:// and SQLAlchemy 2.1+ defaults postgresql:// to psycopg (v3);
+        # explicitly target psycopg2 which is installed via psycopg2-binary.
         if url.startswith("postgres://"):
-            url = "postgresql://" + url[len("postgres://") :]
+            url = "postgresql+psycopg2://" + url[len("postgres://") :]
+        elif url.startswith("postgresql://"):
+            url = "postgresql+psycopg2://" + url[len("postgresql://") :]
         return url
 
     @property
